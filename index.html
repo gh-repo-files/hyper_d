@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Гиперфигуры 1D–10D</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a0d14;
+    font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#dfe8f5}
+  #c{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;touch-action:none;cursor:grab}
+  #c:active{cursor:grabbing}
+  #menuBtn{position:fixed;top:12px;left:12px;z-index:12;width:42px;height:42px;border-radius:12px;
+    border:1px solid rgba(120,180,255,.25);background:rgba(13,17,26,.85);color:#dfe8f5;font-size:18px;cursor:pointer}
+  #panel{position:fixed;top:12px;left:12px;bottom:12px;width:304px;max-width:calc(100vw - 24px);z-index:11;
+    background:rgba(13,17,26,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(120,180,255,.18);border-radius:14px;padding:12px 14px 16px;
+    overflow-y:auto;overscroll-behavior:contain;
+    transform:translateX(calc(-100% - 24px));transition:transform .25s ease}
+  #panel.open{transform:none}
+  .phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .phead b{font-size:14px;letter-spacing:.3px}
+  #closeBtn{background:none;border:none;color:#8fa3bf;font-size:16px;cursor:pointer;padding:4px 6px}
+  .row{margin:10px 0}
+  .row label{display:flex;justify-content:space-between;font-size:12px;color:#9fb2cc;margin-bottom:4px}
+  .row label span{color:#7fd4ff}
+  select{width:100%;background:#151b28;color:#dfe8f5;border:1px solid rgba(120,180,255,.2);
+    border-radius:8px;padding:7px 8px;font-size:13px}
+  input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:26px;background:transparent}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#2a3550}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#7fd4ff;margin-top:-6px}
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#2a3550}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;background:#7fd4ff}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{padding:6px 10px;border-radius:8px;border:1px solid rgba(120,180,255,.22);
+    background:#141b2a;color:#c7d4e8;font-size:12px;cursor:pointer}
+  .chip.active{background:#1f4f6e;border-color:#7fd4ff;color:#eaf6ff}
+  #planes{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:10px}
+  .pl label{display:flex;justify-content:space-between;font-size:11px;color:#8fa3bf;margin-bottom:2px}
+  .pl label span{color:#7fd4ff}
+  .btns{display:flex;gap:8px;margin-top:12px}
+  .btns button{flex:1;padding:9px 0;border-radius:9px;border:1px solid rgba(120,180,255,.25);
+    background:#172034;color:#dfe8f5;font-size:13px;cursor:pointer}
+  .btns button:active{background:#223155}
+  #info{margin-top:10px;font-size:11px;color:#7d90ac;line-height:1.5}
+  @media (max-width:720px){
+    #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;max-height:58vh;
+      border-radius:16px 16px 0 0;border-bottom:none;
+      padding-bottom:calc(16px + env(safe-area-inset-bottom));
+      transform:translateY(110%)}
+    #panel.open{transform:none}
+    #planes{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="menuBtn">☰</button>
+
+<div id="panel">
+  <div class="phead"><b>Гиперфигуры 1D–10D</b><button id="closeBtn">✕</button></div>
+
+  <div class="row"><label>Объект</label>
+    <select id="obj">
+      <option value="cube">Куб (гиперкуб)</option>
+      <option value="sphere">Сфера (гиперсфера)</option>
+    </select>
+  </div>
+
+  <div class="row"><label>Измерение</label><div id="dims" class="chips"></div></div>
+
+  <div class="row"><label>Скорость <span id="spdV"></span></label>
+    <input id="spd" type="range" min="0.05" max="3" step="0.05" value="1"></div>
+
+  <div class="row" id="depthRow"><label>Глубина (дистанция по W) <span id="depV"></span></label>
+    <input id="dep" type="range" min="1.5" max="6" step="0.05" value="3"></div>
+
+  <div class="row"><label>Масштаб <span id="sclV"></span></label>
+    <input id="scl" type="range" min="0.3" max="2.5" step="0.05" value="1"></div>
+
+  <div id="planes"></div>
+
+  <div class="btns">
+    <button id="pause">⏸ Пауза</button>
+    <button id="reset">Сброс</button>
+  </div>
+
+  <div id="info"></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+
+// Оси: X(1) Y(2) Z(3) W(4) V(5) U(6) T(7) S(8) R(9) Q(10)
+const AX = ['X','Y','Z','W','V','U','T','S','R','Q'];
+
+// Плоскости вращения (i-j, оси с 0) и их скорости по умолчанию (°/с)
+const DEF = {
+  '0-3':20, '1-3':12, '2-3':8,
+  '0-4':14, '1-4':9,  '3-4':6,
+  '0-5':10, '1-5':7,  '4-5':5,
+  '0-6':8,  '1-6':5,  '5-6':4,
+  '0-7':6,  '1-7':4,  '6-7':3,
+  '0-8':5,  '1-8':4,
+  '0-9':4,  '1-9':3
+};
+
+const S = {
+  obj:'cube', dim:4, speed:1, depth:3, scale:1,
+  paused:false, t:0, yaw:-0.55, pitch:0.45, zoom:1,
+  planes:{} // "i-j" -> градусов в секунду
+};
+
+let geo = null;
+let lastT = performance.now();
+
+/* ---------- Геометрия ---------- */
+
+function buildCube(n){
+  const count = 1 << n;
+  const pts = new Array(count);
+  for(let m = 0; m < count; m++){
+    const p = new Float64Array(n);
+    for(let k = 0; k < n; k++) p[k] = ((m >> k) & 1) ? 1 : -1;
+    pts[m] = p;
+  }
+  const edges = [];
+  for(let i = 0; i < count; i++)
+    for(let b = 0; b < n; b++){
+      const j = i ^ (1 << b);
+      if(j > i) edges.push([i, j]);
+    }
+  return { pts, edges };
+}
+
+// Сфера измерения n = поверхность n-мерного шара: набор колец в 2-плоскостях
+function buildSphere(n){
+  const pts = [], circles = [];
+  const M = n === 2 ? 64 : n <= 4 ? 44 : n <= 7 ? 30 : 22;
+  const push = (fn, cnt) => {
+    const idx = [];
+    for(let s = 0; s < cnt; s++){
+      pts.push(fn(s / cnt * Math.PI * 2));
+      idx.push(pts.length - 1);
+    }
+    circles.push(idx);
+  };
+  for(let i = 0; i < n; i++)
+    for(let j = i + 1; j < n; j++){
+      // большое кольцо в плоскости (i, j)
+      push(th => {
+        const p = new Float64Array(n);
+        p[i] = Math.cos(th); p[j] = Math.sin(th);
+        return p;
+      }, M);
+      if(n >= 3){
+        // наклонённое кольцо через третью ось
+        let k = (j + 1) % n;
+        if(k === i) k = (i + 1) % n;
+        if(k === j) k = (k + 1) % n;
+        const c45 = Math.SQRT1_2;
+        push(th => {
+          const p = new Float64Array(n);
+          p[i] = c45 * Math.cos(th);
+          p[k] = c45 * Math.cos(th);
+          p[j] = Math.sin(th);
+          return p;
+        }, M);
+        if(n === 3){ // «широты» для объёма
+          const r = 0.6, h = Math.sqrt(1 - r * r);
+          push(th => {
+            const p = new Float64Array(n);
+            p[i] = r * Math.cos(th); p[j] = r * Math.sin(th); p[k] = h;
+            return p;
+          }, M);
+        }
+      }
+    }
+  if(n === 1){ pts.push(new Float64Array([1]), new Float64Array([-1])); }
+  return { pts, circles };
+}
+
+/* ---------- Перестройка ---------- */
+
+function rebuild(){
+  geo = S.obj === 'cube' ? buildCube(S.dim) : buildSphere(S.dim);
+  S.planes = {};
+  for(const k in DEF) if(+k.split('-')[1] < S.dim) S.planes[k] = DEF[k];
+  buildPlaneSliders();
+  $('depthRow').style.display = S.dim >= 4 ? '' : 'none';
+  updateInfo();
+}
+
+function buildPlaneSliders(){
+  const box = $('planes'); box.innerHTML = '';
+  if(S.dim <= 3){
+    box.innerHTML = '<div style="grid-column:1/-1;font-size:11px;color:#7d90ac;line-height:1.5">' +
+      'В этом измерении вращение идёт само — покрути камеру пальцем или мышью.</div>';
+    return;
+  }
+  for(let j = 3; j < S.dim; j++)
+    for(let i = 0; i < j; i++){
+      const key = i + '-' + j;
+      const div = document.createElement('div'); div.className = 'pl';
+      const lab = document.createElement('label');
+      lab.innerHTML = AX[i] + AX[j] + ' <span></span>';
+      const span = lab.querySelector('span');
+      const rng = document.createElement('input');
+      rng.type = 'range'; rng.min = -60; rng.max = 60; rng.step = 1;
+      rng.value = S.planes[key] || 0;
+      span.textContent = rng.value;
+      rng.addEventListener('input', () => {
+        S.planes[key] = +rng.value;
+        span.textContent = rng.value;
+      });
+      div.appendChild(lab); div.appendChild(rng);
+      box.appendChild(div);
+    }
+}
+
+function updateInfo(){
+  const n = S.dim;
+  let g;
+  if(S.obj === 'cube') g = `вершин: ${1 << n}, рёбер: ${n * (1 << (n - 1))}`;
+  else g = `колец: ${geo.circles.length}, точек: ${geo.pts.length}`;
+  let ax = '';
+  if(n > 3) ax = ' Невидимые оси: ' + ['W','V','U','T','S','R','Q'].slice(0, n - 3).join(', ') + '.';
+  let tip;
+  if(n === 1) tip = 'Куб 1D — отрезок, сфера 1D — две точки. Вращаться нечему.';
+  else if(n <= 3) tip = 'Вращение фигуры идёт само. Мышь/палец — камера, колесо/щипок — зум.';
+  else tip = 'Слайдеры — вращения в «невозможных» плоскостях (XW, YV…). Мышь/палец — камера, колесо/щипок — зум.';
+  $('info').innerHTML = g + '.' + ax + '<br>' + tip;
+}
+
+/* ---------- Управление ---------- */
+
+const dimsBox = $('dims');
+for(let d = 1; d <= 10; d++){
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = d + 'D';
+  b.addEventListener('click', () => {
+    S.dim = d;
+    [...dimsBox.children].forEach(c => c.classList.toggle('active', c === b));
+    rebuild();
+  });
+  dimsBox.appendChild(b);
+}
+dimsBox.children[3].classList.add('active'); // стартуем с 4D
+
+$('obj').addEventListener('change', e => { S.obj = e.target.value; rebuild(); });
+
+$('spd').addEventListener('input', e => {
+  S.speed = +e.target.value;
+  $('spdV').textContent = S.speed.toFixed(2) + '×';
+});
+$('dep').addEventListener('input', e => {
+  S.depth = +e.target.value;
+  $('depV').textContent = S.depth.toFixed(1);
+});
+$('scl').addEventListener('input', e => {
+  S.scale = +e.target.value;
+  $('sclV').textContent = S.scale.toFixed(2);
+});
+$('spdV').textContent = '1.00×';
+$('depV').textContent = '3.0';
+$('sclV').textContent = '1.00';
+
+$('pause').addEventListener('click', () => {
+  S.paused = !S.paused;
+  $('pause').textContent = S.paused ? '▶ Пуск' : '⏸ Пауза';
+});
+$('reset').addEventListener('click', () => {
+  S.t = 0; S.yaw = -0.55; S.pitch = 0.45; S.zoom = 1;
+  rebuild();
+});
+
+const panel = $('panel');
+$('menuBtn').addEventListener('click', () => panel.classList.toggle('open'));
+$('closeBtn').addEventListener('click', () => panel.classList.remove('open'));
+
+/* Камера: мышь/палец — вращение, два пальца/колесо — зум */
+const ptrs = new Map();
+let pinchD = 0;
+const dist2 = () => {
+  const a = [...ptrs.values()];
+  return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+};
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  pinchD = 0;
+});
+cv.addEventListener('pointermove', e => {
+  if(!ptrs.has(e.pointerId)) return;
+  const p = ptrs.get(e.pointerId);
+  if(ptrs.size === 1){
+    S.yaw += (e.clientX - p.x) * 0.006;
+    S.pitch = Math.max(-1.45, Math.min(1.45, S.pitch + (e.clientY - p.y) * 0.006));
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if(ptrs.size === 2){
+    const d = dist2();
+    if(pinchD > 0) S.zoom = Math.max(0.4, Math.min(4, S.zoom * d / pinchD));
+    pinchD = d;
+  }
+});
+['pointerup', 'pointercancel'].forEach(ev =>
+  cv.addEventListener(ev, e => { ptrs.delete(e.pointerId); pinchD = 0; }));
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  S.zoom = Math.max(0.4, Math.min(4, S.zoom * Math.exp(-e.deltaY * 0.0012)));
+}, { passive: false });
+
+/* ---------- Рендер ---------- */
+
+function draw(){
+  const n = S.dim, w = cv.clientWidth, h = cv.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if(cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0a0d14';
+  ctx.fillRect(0, 0, w, h);
+
+  const cx = w / 2, cy = h / 2;
+  const base = Math.min(w, h) * 0.16 * S.scale * S.zoom *
+    (S.obj === 'cube' && n > 4 ? 2 / Math.sqrt(n) : 1);
+
+  // Углы вращения
+  const angles = [];
+  if(n >= 4){
+    for(const key in S.planes){
+      const sp = S.planes[key] || 0;
+      if(!sp) continue;
+      const q = key.split('-'), i = +q[0], j = +q[1];
+      const a = sp * Math.PI / 180 * S.t * S.speed;
+      angles.push([i, j, Math.cos(a), Math.sin(a)]);
+    }
+  } else if(n === 3){
+    const a1 = 16 * Math.PI / 180 * S.t * S.speed;
+    const a2 = 7  * Math.PI / 180 * S.t * S.speed;
+    angles.push([0, 2, Math.cos(a1), Math.sin(a1)],
+                [1, 2, Math.cos(a2), Math.sin(a2)]);
+  } else if(n === 2){
+    const a = 25 * Math.PI / 180 * S.t * S.speed;
+    angles.push([0, 1, Math.cos(a), Math.sin(a)]);
+  }
+
+  const cyaw = Math.cos(S.yaw), syaw = Math.sin(S.yaw);
+  const cp = Math.cos(S.pitch), spn = Math.sin(S.pitch);
+
+  const P = geo.pts, Np = P.length;
+  const sx = new Float64Array(Np), sy = new Float64Array(Np), sa = new Float64Array(Np);
+  const scr = new Float64Array(10);
+
+  for(let k = 0; k < Np; k++){
+    scr.set(P[k]);
+    for(let m = 0; m < angles.length; m++){
+      const A = angles[m], u = scr[A[0]], v = scr[A[1]];
+      scr[A[0]] = u * A[2] - v * A[3];
+      scr[A[1]] = u * A[3] + v * A[2];
+    }
+    // средняя «невидимая» координата — для яркости
+    let ext = 0;
+    for(let d = 3; d < n; d++) ext += scr[d];
+    ext = n > 3 ? ext / (n - 3) : 0;
+    // перспективное схлопывание лишних осей 4D -> 3D
+    let x = scr[0], y = scr[1], z = scr[2];
+    for(let d = n - 1; d >= 3; d--){
+      const c = Math.max(-S.depth * 0.7, Math.min(S.depth * 0.7, scr[d]));
+      const f = S.depth / (S.depth - c);
+      x *= f; y *= f; z *= f;
+    }
+    // камера: yaw вокруг Y, pitch вокруг X, потом перспектива
+    let X = x * cyaw + z * syaw;
+    let Z = -x * syaw + z * cyaw;
+    let Y = y * cp - Z * spn;
+    Z = y * spn + Z * cp;
+    Z = Math.max(-3.6, Math.min(3.6, Z));
+    const f = 4.5 / (4.5 - Z);
+    sx[k] = cx + X * f * base;
+    sy[k] = cy - Y * f * base;
+    const cam = Math.max(0, Math.min(1, (Z / 2.5 + 1) / 2));
+    const ex  = n > 3 ? (ext + 1) / 2 : 1;
+    sa[k] = Math.max(0.06, Math.min(1, 0.08 + 0.85 * (0.4 + 0.6 * cam) * (0.35 + 0.65 * ex)));
+  }
+
+  // Рисуем с группировкой по прозрачности (быстро даже на телефоне)
+  const buckets = [];
+  const put = (a, b, al) => {
+    const bi = Math.max(0, Math.min(10, Math.round(al * 10)));
+    (buckets[bi] || (buckets[bi] = new Path2D())).moveTo(sx[a], sy[a]);
+    buckets[bi].lineTo(sx[b], sy[b]);
+  };
+  const hue = 190 + (n - 1) * 7;
+
+  if(S.obj === 'cube'){
+    const E = geo.edges;
+    for(let e = 0; e < E.length; e++){
+      const a = E[e][0], b = E[e][1];
+      put(a, b, (sa[a] + sa[b]) / 2);
+    }
+    for(let bi = 0; bi <= 10; bi++){
+      if(!buckets[bi]) continue;
+      const al = bi / 10;
+      ctx.strokeStyle = `hsla(${hue},85%,65%,${(0.15 + 0.85 * al).toFixed(3)})`;
+      ctx.lineWidth = 0.6 + 2.0 * al;
+      ctx.stroke(buckets[bi]);
+    }
+  } else {
+    const C = geo.circles;
+    if(C.length === 0){ // 1D: две точки
+      ctx.fillStyle = `hsla(${hue},85%,70%,0.9)`;
+      for(let k = 0; k < Np; k++){
+        ctx.beginPath();
+        ctx.arc(sx[k], sy[k], 3.5, 0, 6.283);
+        ctx.fill();
+      }
+    } else {
+      for(const c of C){
+        const L = c.length;
+        for(let s = 0; s < L; s++){
+          const a = c[s], b = c[(s + 1) % L];
+          put(a, b, (sa[a] + sa[b]) / 2);
+        }
+      }
+      for(let bi = 0; bi <= 10; bi++){
+        if(!buckets[bi]) continue;
+        const al = bi / 10;
+        ctx.strokeStyle = `hsla(${hue},85%,65%,${(0.15 + 0.85 * al).toFixed(3)})`;
+        ctx.lineWidth = 0.5 + 1.6 * al;
+        ctx.stroke(buckets[bi]);
+      }
+    }
+  }
+}
+
+function frame(now){
+  const dt = Math.min((now - lastT) / 1000, 0.05);
+  lastT = now;
+  if(!S.paused) S.t += dt;
+  draw();
+  requestAnimationFrame(frame);
+}
+
+rebuild();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
